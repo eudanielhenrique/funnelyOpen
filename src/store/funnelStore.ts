@@ -161,7 +161,8 @@ interface FunnelStore {
   ) => void;
   /** Área nova com o canto de cima à esquerda em `position`. */
   addArea: (position: { x: number; y: number }) => void;
-  addNote: (position: { x: number; y: number }) => void;
+  /** Nota nova; `text` começando com o endereço de uma imagem vira nota com imagem. */
+  addNote: (position: { x: number; y: number }, text?: string) => void;
   duplicateNode: (id: string) => void;
   updateNodeData: (
     id: string,
@@ -355,12 +356,12 @@ export const useFunnelStore = create<FunnelStore>()(
         }));
       },
 
-      addNote: (position) => {
+      addNote: (position, text = "Nova nota") => {
         const note: NoteNode = {
           id: makeId(),
           type: "note",
           position,
-          data: { text: "Nova nota" },
+          data: { text },
         };
         set((s) => ({
           boards: s.boards.map((b) =>

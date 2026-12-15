@@ -164,6 +164,17 @@ button {
   display: none;
 }
 
+/* Aviso enquanto um print colado ou arrastado sobe pro servidor. */
+.canvas__upload {
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+}
+
 /* Guias de alinhamento ao arrastar (ver lib/helperLines.ts). */
 .canvas__guides {
   position: absolute;

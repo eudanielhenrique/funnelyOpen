@@ -62,6 +62,7 @@ cliente, arrastando etapas.
 - **Modo foco** — esconde a paleta e o painel da direita (botões na barra ou tecla `\`)
   e **tela cheia** de verdade só com o funil centralizado (botão, tecla `F`; Esc sai).
 - **Pastas (projetos)** na tela inicial, com subpastas — arrasta o funil até a pasta ou usa "Mover para"; excluir a pasta apaga os funis de dentro
+- **Imagens nas notas** — cola (Ctrl+V) ou arrasta um print pro canvas e ele vira nota com a imagem; a IA envia pelo MCP (`create_image_upload` + `add_image_note`). Só no site publicado; o link da imagem é público (quem tem o link vê)
 - **Guias de alinhamento** — arrastando uma etapa, ela gruda no centro de outra (na altura da seta) e aparece uma linha tracejada; segurar Alt solta
 - **Server MCP** (`npm run mcp`) — deixa um agente de IA criar e editar
   funil por conta própria, via uma pasta em disco compartilhada com o app

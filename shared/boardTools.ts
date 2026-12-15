@@ -76,6 +76,18 @@ export interface BoardToolDeps {
   where: string;
   /** boardToMarkdown de shared/boardMarkdown.ts, já com o catálogo. */
   toMarkdown: (board: ToolBoard) => string;
+  /** Imagens das notas. Só o MCP remoto tem onde guardar; sem isso as ferramentas de imagem não aparecem. */
+  images?: ImageTools;
+}
+
+export interface ImageTools {
+  /** Link de envio assinado, pra quem tem o arquivo em disco. */
+  createUpload(): { uploadUrl: string; expiresAt: string };
+  /**
+   * Guarda a imagem (ou confere a já enviada) e devolve o caminho que vai na
+   * nota e o link público completo. Erro vira mensagem pro agente.
+   */
+  importImage(source: string): Promise<{ path: string; url: string }>;
 }
 
 const isStepNode = (n: ToolNode): n is ToolStepNode => n.type !== "area" && n.type !== "note";
@@ -312,7 +324,8 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
     "add_note",
     {
       title: "Adicionar nota a um funil",
-      description: "Adiciona um texto solto no canvas, pra explicar um trecho do fluxo. Notas não têm conexão.",
+      description:
+        "Adiciona um texto solto no canvas, pra explicar um trecho do fluxo. Notas não têm conexão. Se a primeira linha for o endereço de uma imagem (/api/images/... ou https terminando em .png/.jpg/.webp/.gif), a nota mostra a imagem e o resto vira legenda.",
       inputSchema: { boardId: z.string(), text: z.string().min(1), x: z.number(), y: z.number() },
     },
     async ({ boardId, text: noteText, x, y }) => {
@@ -323,6 +336,60 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
       return error ? errorText(error) : text({ nodeId });
     },
   );
+
+  if (deps.images) {
+    const images = deps.images;
+
+    server.registerTool(
+      "create_image_upload",
+      {
+        title: "Link pra enviar uma imagem",
+        description:
+          "Cria um link de envio que vale 15 minutos, pra mandar um print ou imagem do disco sem mandar o arquivo pela conversa. Envie com: curl -X PUT --data-binary @arquivo.png \"<uploadUrl>\". A resposta traz `path`: passe em add_image_note. PNG, JPG, WebP ou GIF, até 4 MB. O link final da imagem é público (quem tem o link vê).",
+        inputSchema: {},
+      },
+      async () => {
+        const upload = images.createUpload();
+        return text({
+          ...upload,
+          howTo: `curl -X PUT --data-binary @arquivo.png "${upload.uploadUrl}"`,
+        });
+      },
+    );
+
+    server.registerTool(
+      "add_image_note",
+      {
+        title: "Adicionar imagem a um funil",
+        description:
+          "Põe uma imagem no canvas, como nota com legenda opcional. `image` pode ser: o `path` devolvido pelo envio de create_image_upload (/api/images/...), um link https público (a imagem é copiada pro Funnely) ou data:image/png;base64,... (só pra imagem pequena). O link final é público.",
+        inputSchema: {
+          boardId: z.string(),
+          image: z.string().min(1),
+          caption: z.string().optional(),
+          x: z.number(),
+          y: z.number(),
+        },
+      },
+      async ({ boardId, image, caption, x, y }) => {
+        if (!(await store.readBoard(boardId))) {
+          return errorText(`Funil "${boardId}" não encontrado. Use list_boards.`);
+        }
+        let saved: { path: string; url: string };
+        try {
+          saved = await images.importImage(image);
+        } catch (err) {
+          return errorText(err instanceof Error ? err.message : "Falha ao guardar a imagem.");
+        }
+        const nodeId = makeId();
+        const noteText = caption?.trim() ? `${saved.path}\n${caption.trim()}` : saved.path;
+        const { error } = await mutate(boardId, (b) => {
+          b.nodes.push({ id: nodeId, type: "note", position: { x, y }, data: { text: noteText } });
+        });
+        return error ? errorText(error) : text({ nodeId, imageUrl: saved.url });
+      },
+    );
+  }
 
   server.registerTool(
     "connect_nodes",

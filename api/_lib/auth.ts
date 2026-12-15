@@ -60,3 +60,15 @@ export function checkAuth(authorization: string | null | undefined, env: AuthEnv
   }
   return "unauthorized";
 }
+
+/** Imagem das notas: link público, sem senha (o id aleatório é o segredo). */
+const PUBLIC_IMAGE = /^\/api\/images\/[A-Za-z0-9_-]{8,100}\.(?:png|jpg|webp|gif)$/;
+/** Envio por link assinado: a própria função confere a assinatura. */
+const SIGNED_UPLOAD = /^\/api\/images\/upload\/[^/]+$/;
+
+/** Caminhos que o middleware deixa passar sem senha nem chave. */
+export function isPublicRequest(method: string, pathname: string): boolean {
+  const m = method.toUpperCase();
+  if ((m === "GET" || m === "HEAD") && PUBLIC_IMAGE.test(pathname)) return true;
+  return (m === "PUT" || m === "POST") && SIGNED_UPLOAD.test(pathname);
+}

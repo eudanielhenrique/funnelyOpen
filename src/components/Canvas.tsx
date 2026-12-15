@@ -26,6 +26,7 @@ import { AREA_DEFAULT_SIZE } from "../lib/areas";
 import { Legend } from "./Legend";
 import { isArea, isStep, type FunnelNode } from "../types/funnel";
 import { snapToGuides, type GuideBox, type GuideLine } from "../lib/helperLines";
+import { isImageFile, prepareImage, uploadImage } from "../lib/imageUpload";
 
 /**
  * Áreas ficam atrás de tudo, inclusive das setas. Mesmo selecionada (o React
@@ -241,11 +242,41 @@ function CanvasInner({ wrapperRef, presenting, onTogglePresentation }: CanvasPro
     [onNodesChange, steps, hidden, guideBox, getViewport, flowWidth, flowHeight],
   );
 
+  // Print colado (Ctrl+V) ou arrastado do computador vira nota com a imagem.
+  const [uploading, setUploading] = useState(0);
+  const addImages = useCallback(
+    async (files: File[], at: { x: number; y: number }) => {
+      const images = files.filter(isImageFile).slice(0, 10);
+      if (images.length === 0) return false;
+      setUploading((n) => n + images.length);
+      for (const [i, file] of images.entries()) {
+        try {
+          const path = await uploadImage(await prepareImage(file));
+          addNote({ x: at.x + i * 40, y: at.y + i * 40 }, path);
+        } catch (err) {
+          setUploading((n) => Math.max(0, n - (images.length - i - 1)));
+          alert(err instanceof Error ? err.message : "Falha ao enviar a imagem.");
+          break;
+        } finally {
+          setUploading((n) => Math.max(0, n - 1));
+        }
+      }
+      return true;
+    },
+    [addNote],
+  );
+
   const onDrop = useCallback(
     (e: DragEvent) => {
       e.preventDefault();
       const raw = e.dataTransfer.getData(DRAG_MIME);
-      if (!raw) return;
+      if (!raw) {
+        const files = [...e.dataTransfer.files];
+        if (files.some(isImageFile)) {
+          void addImages(files, screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+        }
+        return;
+      }
       let payload: DragPayload;
       try {
         payload = JSON.parse(raw) as DragPayload;
@@ -255,7 +286,7 @@ function CanvasInner({ wrapperRef, presenting, onTogglePresentation }: CanvasPro
       const position = screenToFlowPosition({ x: e.clientX, y: e.clientY });
       addNode(payload.category, payload.itemId, position);
     },
-    [addNode, screenToFlowPosition],
+    [addNode, addImages, screenToFlowPosition],
   );
 
   /** Ponto do funil que está no meio da tela agora. */
@@ -264,6 +295,21 @@ function CanvasInner({ wrapperRef, presenting, onTogglePresentation }: CanvasPro
     if (!rect) return { x: 0, y: 0 };
     return screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
   }, [screenToFlowPosition, wrapperRef]);
+
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      // Colar dentro de um campo de texto continua sendo texto.
+      const target = e.target;
+      if (target instanceof Element && target.closest("input, textarea, [contenteditable='true']")) return;
+      const files = [...(e.clipboardData?.files ?? [])];
+      if (!files.some(isImageFile)) return;
+      e.preventDefault();
+      const c = viewCenter();
+      void addImages(files, { x: c.x - 160, y: c.y - 100 });
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [addImages, viewCenter]);
 
   return (
     <div className="canvas" ref={wrapperRef} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
@@ -300,6 +346,11 @@ function CanvasInner({ wrapperRef, presenting, onTogglePresentation }: CanvasPro
         proOptions={{ hideAttribution: true }}
       >
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="var(--border)" />
+        {uploading > 0 && (
+          <Panel position="bottom-center" className="canvas__upload">
+            Enviando {uploading === 1 ? "imagem" : `${uploading} imagens`}…
+          </Panel>
+        )}
         {guides.length > 0 && (
           <ViewportPortal>
             <svg className="canvas__guides" width={1} height={1} aria-hidden>
