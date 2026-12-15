@@ -117,6 +117,7 @@ export function emptyToolBoard(name: string, id: string): ToolBoard {
 /** Mesmo critério de shared/stepMedia.ts (sem import relativo aqui, ver CLAUDE.md). */
 const STEP_IMAGE = /^(\/(?!\/)\S+|https:\/\/\S+)$/i;
 
+// Números com z.coerce: cliente MCP com a lista de ferramentas antiga manda "8900" como texto.
 export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void {
   const { store, catalog, makeId, where, toMarkdown } = deps;
 
@@ -259,8 +260,8 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
         url: z.string().optional(),
         image: z.string().optional(),
         live: z.boolean().optional(),
-        x: z.number().optional(),
-        y: z.number().optional(),
+        x: z.coerce.number().optional(),
+        y: z.coerce.number().optional(),
       },
     },
     async ({ boardId, category, itemId, label, notes, url, image, live, x, y }) => {
@@ -308,10 +309,10 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
         url: z.string().optional(),
         image: z.string().optional(),
         live: z.boolean().optional(),
-        x: z.number().optional(),
-        y: z.number().optional(),
-        width: z.number().min(120).optional(),
-        height: z.number().min(80).optional(),
+        x: z.coerce.number().optional(),
+        y: z.coerce.number().optional(),
+        width: z.coerce.number().min(120).optional(),
+        height: z.coerce.number().min(80).optional(),
       },
     },
     async ({ boardId, nodeId, label, notes, url, image, live, x, y, width, height }) => {
@@ -362,10 +363,10 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
         boardId: z.string(),
         title: z.string(),
         color: areaColorSchema.optional(),
-        x: z.number(),
-        y: z.number(),
-        width: z.number().min(200).optional(),
-        height: z.number().min(120).optional(),
+        x: z.coerce.number(),
+        y: z.coerce.number(),
+        width: z.coerce.number().min(200).optional(),
+        height: z.coerce.number().min(120).optional(),
       },
     },
     async ({ boardId, title, color, x, y, width, height }) => {
@@ -390,7 +391,7 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
       title: "Adicionar nota a um funil",
       description:
         "Adiciona um texto solto no canvas, pra explicar um trecho do fluxo. Notas não têm conexão. Se a primeira linha for o endereço de uma imagem (/api/images/... ou https terminando em .png/.jpg/.webp/.gif), a nota mostra a imagem e o resto vira legenda.",
-      inputSchema: { boardId: z.string(), text: z.string().min(1), x: z.number(), y: z.number() },
+      inputSchema: { boardId: z.string(), text: z.string().min(1), x: z.coerce.number(), y: z.coerce.number() },
     },
     async ({ boardId, text: noteText, x, y }) => {
       const nodeId = makeId();
@@ -431,8 +432,8 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
           boardId: z.string(),
           image: z.string().min(1),
           caption: z.string().optional(),
-          x: z.number(),
-          y: z.number(),
+          x: z.coerce.number(),
+          y: z.coerce.number(),
         },
       },
       async ({ boardId, image, caption, x, y }) => {
