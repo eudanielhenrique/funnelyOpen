@@ -11,6 +11,10 @@ export interface StepData extends Record<string, unknown> {
   label: string;
   notes: string;
   url: string;
+  /** Imagem da etapa (print da tela, criativo, e-mail): aparece no lugar do ícone. */
+  image?: string | undefined;
+  /** Só em página: mostra o site do `url` ao vivo dentro do mockup, no lugar da imagem. */
+  live?: boolean | undefined;
   /** Papel escolhido no painel. Sem valor, vale o que o catálogo sugere (lib/roles.ts). */
   role?: StepRole | undefined;
   /** Ramo recolhido: as etapas que só se alcançam por aqui ficam escondidas. */

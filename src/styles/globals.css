@@ -919,6 +919,68 @@ button {
   overflow-wrap: anywhere;
 }
 
+/* Etapa com imagem: print no navegador, site ao vivo ou imagem no topo do cartão. */
+.step-node--page-media .step-node__caption {
+  max-width: 320px;
+  font-size: 13px;
+}
+
+.page-window {
+  background: #f8fafc;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.page-window__bar {
+  height: 18px;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.page-window__address {
+  margin-left: 6px;
+  font-size: 10px;
+  color: #64748b;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.page-window__img {
+  display: block;
+  width: 100%;
+}
+
+.page-window__live {
+  position: relative;
+  overflow: hidden;
+}
+
+.page-window__live iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  background: #fff;
+}
+
+.step-node--with-media {
+  width: 240px;
+}
+
+.step-node__media {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  border-radius: var(--radius-sm);
+}
+
 .page-thumb {
   width: 168px;
   height: 112px;
@@ -1451,6 +1513,39 @@ button {
 
 .inspector__full {
   width: 100%;
+}
+
+.inspector__row .inspector__grow {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.inspector__gap {
+  margin-top: 8px;
+}
+
+.inspector__hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+
+.inspector__field .inspector__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.inspector__check input {
+  width: auto;
 }
 
 .inspector__field select {

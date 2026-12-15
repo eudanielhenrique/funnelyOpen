@@ -18,6 +18,8 @@ export interface ToolStepNode {
     notes: string;
     url: string;
     collapsed?: boolean | undefined;
+    image?: string | undefined;
+    live?: boolean | undefined;
   };
 }
 
@@ -112,8 +114,32 @@ export function emptyToolBoard(name: string, id: string): ToolBoard {
   return { id, name, createdAt: now, updatedAt: now, nodes: [], edges: [], viewport: null };
 }
 
+/** Mesmo critério de shared/stepMedia.ts (sem import relativo aqui, ver CLAUDE.md). */
+const STEP_IMAGE = /^(\/(?!\/)\S+|https:\/\/\S+)$/i;
+
 export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void {
   const { store, catalog, makeId, where, toMarkdown } = deps;
+
+  /**
+   * Imagem de etapa: caminho do site ou https ficam como vieram; data:image/... é
+   * guardado no servidor (só no MCP remoto). "" tira a imagem.
+   */
+  async function resolveStepImage(value: string): Promise<{ image?: string; error?: string }> {
+    const v = value.trim();
+    if (!v) return { image: "" };
+    if (/^data:image\//i.test(v)) {
+      if (!deps.images) return { error: "Imagem em base64 só funciona no MCP do site publicado." };
+      try {
+        return { image: (await deps.images.importImage(v)).path };
+      } catch (err) {
+        return { error: err instanceof Error ? err.message : "Falha ao guardar a imagem." };
+      }
+    }
+    if (!STEP_IMAGE.test(v)) {
+      return { error: "image precisa ser /imagens/..., /api/images/..., https://... ou data:image/...;base64." };
+    }
+    return { image: v };
+  }
   const describe = (category: string, itemId: string) =>
     catalog.find((i) => i.category === category && i.id === itemId);
 
@@ -223,7 +249,7 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
     {
       title: "Adicionar etapa a um funil",
       description:
-        "Adiciona uma etapa (source/page/action/ai/social) a um funil existente. `itemId` precisa ser um id válido de list_catalog_items pra essa `category`. Se `x`/`y` não vierem, posiciona automaticamente.",
+        "Adiciona uma etapa (source/page/action/ai/social) a um funil existente. `itemId` precisa ser um id válido de list_catalog_items pra essa `category`. Se `x`/`y` não vierem, posiciona automaticamente. `image` (opcional) aparece no lugar do ícone: em página, dentro do mockup de navegador; nas outras, no topo do cartão. Aceita /imagens/..., /api/images/... (de create_image_upload), https ou data:image/...;base64. `live: true` (só página) mostra o site do `url` ao vivo dentro do mockup.",
       inputSchema: {
         boardId: z.string(),
         category: categorySchema,
@@ -231,17 +257,21 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
         label: z.string().optional(),
         notes: z.string().optional(),
         url: z.string().optional(),
+        image: z.string().optional(),
+        live: z.boolean().optional(),
         x: z.number().optional(),
         y: z.number().optional(),
       },
     },
-    async ({ boardId, category, itemId, label, notes, url, x, y }) => {
+    async ({ boardId, category, itemId, label, notes, url, image, live, x, y }) => {
       const entry = describe(category, itemId);
       if (!entry) {
         return errorText(
           `Item "${itemId}" não existe em "${category}". Use list_catalog_items pra ver os ids válidos.`,
         );
       }
+      const media = image !== undefined ? await resolveStepImage(image) : {};
+      if (media.error) return errorText(media.error);
       const nodeId = makeId();
       const { error } = await mutate(boardId, (b) => {
         const count = b.nodes.filter(isStepNode).length;
@@ -249,7 +279,15 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
           id: nodeId,
           type: "step",
           position: { x: x ?? 120 + (count % 5) * 220, y: y ?? 120 + Math.floor(count / 5) * 160 },
-          data: { category, itemId, label: label ?? entry.label, notes: notes ?? "", url: url ?? "" },
+          data: {
+            category,
+            itemId,
+            label: label ?? entry.label,
+            notes: notes ?? "",
+            url: url ?? "",
+            ...(media.image ? { image: media.image } : {}),
+            ...(live && category === "page" ? { live: true } : {}),
+          },
         });
       });
       return error ? errorText(error) : text({ nodeId });
@@ -261,19 +299,37 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
     {
       title: "Editar uma etapa, área ou nota",
       description:
-        "Muda o texto de um item que já existe: em etapa, `label`, `notes` e `url`; em área, `label` vira o título; em nota, `notes` vira o texto. Campos que não vierem ficam como estão.",
+        "Muda um item que já existe: em etapa, `label`, `notes`, `url`, `image` (imagem no lugar do ícone; \"\" tira) e `live` (só página: site ao vivo no mockup); em área, `label` vira o título; em nota, `notes` vira o texto. `x`/`y` movem qualquer item (canto de cima à esquerda); `width` muda a largura de área ou nota e `height` a altura da área. Campos que não vierem ficam como estão.",
       inputSchema: {
         boardId: z.string(),
         nodeId: z.string(),
         label: z.string().optional(),
         notes: z.string().optional(),
         url: z.string().optional(),
+        image: z.string().optional(),
+        live: z.boolean().optional(),
+        x: z.number().optional(),
+        y: z.number().optional(),
+        width: z.number().min(120).optional(),
+        height: z.number().min(80).optional(),
       },
     },
-    async ({ boardId, nodeId, label, notes, url }) => {
+    async ({ boardId, nodeId, label, notes, url, image, live, x, y, width, height }) => {
+      const media = image !== undefined ? await resolveStepImage(image) : {};
+      if (media.error) return errorText(media.error);
       const { error } = await mutate(boardId, (b) => {
         const node = b.nodes.find((n) => n.id === nodeId);
         if (!node) return `Item "${nodeId}" não existe nesse funil.`;
+        if (node.type !== "step" && (image !== undefined || live !== undefined)) {
+          return "image e live só valem para etapa.";
+        }
+        if (x !== undefined) node.position.x = x;
+        if (y !== undefined) node.position.y = y;
+        if ((width !== undefined || height !== undefined) && node.type === "step") {
+          return "width e height valem para área e nota, não para etapa.";
+        }
+        if (width !== undefined) (node as { width?: number }).width = width;
+        if (height !== undefined && node.type === "area") (node as { height?: number }).height = height;
         if (node.type === "area") {
           if (label !== undefined) node.data.title = label;
         } else if (node.type === "note") {
@@ -282,6 +338,14 @@ export function registerBoardTools(server: McpServer, deps: BoardToolDeps): void
           if (label !== undefined) node.data.label = label;
           if (notes !== undefined) node.data.notes = notes;
           if (url !== undefined) node.data.url = url;
+          if (media.image !== undefined) {
+            if (media.image) node.data.image = media.image;
+            else delete node.data.image;
+          }
+          if (live !== undefined) {
+            if (live && node.data.category === "page") node.data.live = true;
+            else delete node.data.live;
+          }
         }
       });
       return error ? errorText(error) : text({ ok: true });

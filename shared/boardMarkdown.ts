@@ -136,6 +136,9 @@ export function boardToMarkdown(board: MdBoard, describe: DescribeItem): string 
     if (area) extras.push(`área: ${area}`);
     const url = str(n.data.url);
     if (url) extras.push(`link: ${url}`);
+    const image = str(n.data.image);
+    if (image) extras.push(`imagem: ${image}`);
+    if (n.data.live === true && url) extras.push("página ao vivo no mockup");
     const notesText = str(n.data.notes);
     if (notesText) extras.push(`notas: ${oneLine(notesText)}`);
     return `**${label}** (${kind})${extras.length ? ` — ${extras.join(" — ")}` : ""}`;

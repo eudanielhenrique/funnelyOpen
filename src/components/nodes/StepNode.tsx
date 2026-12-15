@@ -4,6 +4,8 @@ import { ROLES, stepRole } from "../../lib/roles";
 import { useFunnelStore } from "../../store/funnelStore";
 import { findCatalogItem } from "./catalog";
 import { ActionDiamond, AiTile, PageThumb, SocialBadge, SourceBadge } from "./ItemVisual";
+import { PageWindow, StepImage } from "./StepMedia";
+import { isLiveUrl, isStepImageSrc } from "../../../shared/stepMedia";
 import type { StepNode as StepNodeType, StepRole } from "../../types/funnel";
 
 const ROLE_ICONS: Record<Exclude<StepRole, "none">, LucideIcon> = {
@@ -32,12 +34,36 @@ function StepBody({ id, data }: Pick<NodeProps<StepNodeType>, "id" | "data">) {
   const role = stepRole(data);
   const selectedClass = (isSelected ? " selected" : "") + (role !== "none" ? ` step-node--role-${role}` : "");
 
+  const image = isStepImageSrc(data.image) ? data.image.trim() : undefined;
+
   if (item?.category === "page") {
+    const liveUrl = data.live && isLiveUrl(data.url) ? data.url.trim() : undefined;
+    const media = Boolean(liveUrl || image);
     return (
-      <div className={`step-node step-node--page${selectedClass}`}>
+      <div className={`step-node step-node--page${media ? " step-node--page-media" : ""}${selectedClass}`}>
         <Handle type="target" position={Position.Left} />
-        <PageThumb item={item} />
+        {media ? <PageWindow image={image} liveUrl={liveUrl} label={data.label} /> : <PageThumb item={item} />}
         <div className="step-node__caption">{data.label}</div>
+        <Handle type="source" position={Position.Right} />
+      </div>
+    );
+  }
+
+  // Com imagem, toda categoria vira cartão: a imagem em cima, o ícone pequeno e o nome embaixo.
+  if (image && item) {
+    return (
+      <div className={`step-node step-node--source step-node--with-media${selectedClass}`}>
+        <Handle type="target" position={Position.Left} />
+        <RoleTag role={role} />
+        <StepImage src={image} label={data.label} />
+        <div className="step-node__head">
+          {item.category === "source" && <SourceBadge item={item} size={22} />}
+          {item.category === "action" && <ActionDiamond item={item} size={22} />}
+          {item.category === "ai" && <AiTile item={item} size={22} />}
+          {item.category === "social" && <SocialBadge item={item} size={22} />}
+          <span className="step-node__label">{data.label}</span>
+        </div>
+        {data.notes && <div className="step-node__notes">{data.notes}</div>}
         <Handle type="source" position={Position.Right} />
       </div>
     );

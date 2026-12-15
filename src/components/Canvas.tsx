@@ -266,6 +266,18 @@ function CanvasInner({ wrapperRef, presenting, onTogglePresentation }: CanvasPro
     [addNote],
   );
 
+  const setStepImage = useCallback(async (id: string, file: File) => {
+    setUploading((n) => n + 1);
+    try {
+      const path = await uploadImage(await prepareImage(file));
+      useFunnelStore.getState().updateNodeData(id, { image: path });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Falha ao enviar a imagem.");
+    } finally {
+      setUploading((n) => Math.max(0, n - 1));
+    }
+  }, []);
+
   const onDrop = useCallback(
     (e: DragEvent) => {
       e.preventDefault();
@@ -304,12 +316,19 @@ function CanvasInner({ wrapperRef, presenting, onTogglePresentation }: CanvasPro
       const files = [...(e.clipboardData?.files ?? [])];
       if (!files.some(isImageFile)) return;
       e.preventDefault();
+      // Uma etapa selecionada: o print vira a imagem dela, no lugar do ícone.
+      const st = useFunnelStore.getState();
+      const only = st.selectedNodeIds.length === 1 ? st.currentBoard().nodes.find((n) => n.id === st.selectedNodeIds[0]) : undefined;
+      if (only?.type === "step") {
+        void setStepImage(only.id, files.find(isImageFile)!);
+        return;
+      }
       const c = viewCenter();
       void addImages(files, { x: c.x - 160, y: c.y - 100 });
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [addImages, viewCenter]);
+  }, [addImages, setStepImage, viewCenter]);
 
   return (
     <div className="canvas" ref={wrapperRef} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>

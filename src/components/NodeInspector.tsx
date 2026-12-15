@@ -18,6 +18,7 @@ import { ROLES, catalogRole } from "../lib/roles";
 import type { AreaNode, NoteNode, StepRole } from "../types/funnel";
 import { useFunnelStore } from "../store/funnelStore";
 import { findCatalogItem } from "./nodes/catalog";
+import { StepMediaField } from "./StepMediaField";
 import { ActionDiamond, AiTile, PageThumb, SocialBadge, SourceBadge } from "./nodes/ItemVisual";
 
 const ALIGN: { kind: ArrangeKind; title: string; icon: LucideIcon }[] = [
@@ -340,6 +341,8 @@ export function NodeInspector() {
           onChange={(e) => updateNodeData(node.id, { url: e.target.value })}
         />
       </div>
+
+      <StepMediaField node={node} />
 
       <div className="inspector__field">
         <label htmlFor="node-notes">Observações</label>
