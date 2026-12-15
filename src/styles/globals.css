@@ -1215,6 +1215,13 @@ button {
   max-width: none;
 }
 
+/* Nota de imagem sem largura gravada (print colado ou criado por agente): sem
+   isso, a imagem abre no tamanho original (800 px ou mais) e cobre os vizinhos.
+   O React Flow só põe width inline no nó quando a largura foi gravada. */
+.react-flow__node-note:not([style*="width"]) .note-node--image {
+  width: 360px;
+}
+
 .note-node--image img {
   display: block;
   width: 100%;
