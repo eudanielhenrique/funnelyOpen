@@ -1,7 +1,7 @@
 // Camada de persistência do server MCP: cada board é um arquivo JSON em
 // ~/.funnely/boards/<id>.json, no MESMO formato que Toolbar.tsx exporta/importa
 // (FunnelFile). O app web lê essa mesma pasta via File System Access API
-// (ver src/lib/fsSync.ts) — os dois lados falam o formato de arquivo, não uma
+// (ver src/lib/folderSync.ts) — os dois lados falam o formato de arquivo, não uma
 // API em rede, então não tem servidor HTTP nem porta nova pra abrir.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 export interface StepNodeData {
-  category: "source" | "page" | "action";
+  category: "source" | "page" | "action" | "ai" | "social";
   itemId: string;
   label: string;
   notes: string;
@@ -23,6 +23,32 @@ export interface StepNodeRecord {
   data: StepNodeData;
 }
 
+export type AreaColor = "blue" | "green" | "amber" | "rose" | "violet" | "slate";
+
+/** Área (frame) com título e cor, atrás das etapas. Tamanho em width/height. */
+export interface AreaNodeRecord {
+  id: string;
+  type: "area";
+  position: { x: number; y: number };
+  width: number;
+  height: number;
+  data: { title: string; color: AreaColor };
+}
+
+/** Texto solto no canvas. */
+export interface NoteNodeRecord {
+  id: string;
+  type: "note";
+  position: { x: number; y: number };
+  data: { text: string };
+}
+
+export type NodeRecord = StepNodeRecord | AreaNodeRecord | NoteNodeRecord;
+
+export function isStepRecord(n: NodeRecord): n is StepNodeRecord {
+  return n.type !== "area" && n.type !== "note";
+}
+
 export interface EdgeRecord {
   id: string;
   source: string;
@@ -34,14 +60,17 @@ export interface FunnelBoard {
   name: string;
   createdAt: string;
   updatedAt: string;
-  nodes: StepNodeRecord[];
+  nodes: NodeRecord[];
   edges: EdgeRecord[];
   viewport: { x: number; y: number; zoom: number } | null;
 }
 
+// Versão 2 trouxe áreas e notas; a 1 (só etapas) continua sendo lida igual.
+const FILE_VERSION = 2;
+
 interface FunnelFile {
   format: "funnely-board";
-  version: 1;
+  version: 1 | 2;
   board: FunnelBoard;
 }
 
@@ -85,7 +114,7 @@ export async function readBoard(id: string): Promise<FunnelBoard | null> {
 
 export async function writeBoard(board: FunnelBoard): Promise<void> {
   await ensureDir();
-  const file: FunnelFile = { format: "funnely-board", version: 1, board };
+  const file: FunnelFile = { format: "funnely-board", version: FILE_VERSION, board };
   await writeFile(filePath(board.id), JSON.stringify(file, null, 2), "utf8");
 }
 

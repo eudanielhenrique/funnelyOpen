@@ -7,7 +7,7 @@ function isTypingTarget(el: EventTarget | null): boolean {
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
 }
 
-/** Delete/Backspace remove o nó ou a conexão selecionada, Cmd/Ctrl+D duplica nó, Cmd/Ctrl+Z desfaz/refaz. */
+/** Delete/Backspace remove as etapas selecionadas (ou a conexão), Cmd/Ctrl+D duplica nó, Cmd/Ctrl+Z desfaz/refaz. */
 export function useKeyboardShortcuts() {
   const { undo, redo } = useUndoRedo();
 
@@ -25,8 +25,14 @@ export function useKeyboardShortcuts() {
 
       if (typing) return;
 
-      const { selectedNodeId, selectedEdgeId, onNodesChange, onEdgesChange, duplicateNode } =
-        useFunnelStore.getState();
+      const {
+        selectedNodeId,
+        selectedNodeIds,
+        selectedEdgeId,
+        onNodesChange,
+        onEdgesChange,
+        duplicateNode,
+      } = useFunnelStore.getState();
 
       if (mod && e.key.toLowerCase() === "d" && selectedNodeId) {
         e.preventDefault();
@@ -35,9 +41,9 @@ export function useKeyboardShortcuts() {
       }
 
       if (e.key === "Delete" || e.key === "Backspace") {
-        if (selectedNodeId) {
+        if (selectedNodeIds.length > 0) {
           e.preventDefault();
-          onNodesChange([{ type: "remove", id: selectedNodeId }]);
+          onNodesChange(selectedNodeIds.map((id) => ({ type: "remove" as const, id })));
         } else if (selectedEdgeId) {
           e.preventDefault();
           onEdgesChange([{ type: "remove", id: selectedEdgeId }]);

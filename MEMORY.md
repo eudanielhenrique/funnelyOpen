@@ -1,5 +1,22 @@
 # MEMORY
 
+## Estado atual (2026-12-04)
+
+Funis no servidor: API em `api/` (Vercel Functions + Vercel Blob privado),
+MCP remoto em `api/mcp.ts`, Basic Auth no site todo via `middleware.ts`.
+As ferramentas MCP saíram de `mcp/server.ts` pra `shared/boardTools.ts` e
+servem os dois MCPs. Markdown pra LLM em `shared/boardMarkdown.ts`, também
+no botão "Copiar p/ LLM". App sincroniza via `useCloudSync` (status no topo).
+
+Verificado: typecheck, lint, 46 testes, build, e o fluxo do app contra um
+servidor simulado no navegador (baixar, subir, edição com espera de 5s,
+lápide). **Não verificado ainda na Vercel**: funções com import `.js`
+apontando pra `.ts`, Routing Middleware fora do Next e o MCP remoto. Precisa
+de um deploy de preview com o Blob store e as variáveis.
+
+Custo: cada consulta da lista lê todos os funis (um `get` por funil) e cada
+salvamento é um `put`. Por isso não há consulta periódica.
+
 ## Estado atual (2026-09-16)
 
 Home screen (galeria de funis, ordenada por mais recente) virou a tela de
@@ -17,9 +34,15 @@ Conexão (edge) agora é selecionável (clique realça em azul) e removível —
 Delete/Backspace ou botão "Remover conexão" no Inspector, que mostra um
 mini-painel quando uma edge tá selecionada em vez de um nó.
 
-Botão "Organizar" no canvas roda layout automático em camadas
-(`src/lib/autoLayout.ts` — Sugiyama simplificado, sem dagre) com uma
-passada de baricentro pra reduzir cruzamento de linha.
+Botão "Organizar" no canvas roda o organizador em árvore
+(`src/lib/autoLayout.ts`, sem dagre): cada etapa fica centrada no próprio
+ramo, filhos de um pai ficam juntos e a ordem entre irmãos segue a altura
+atual. Etapa com dois pais fica no ramo do primeiro.
+
+Ramos recolhíveis (`src/lib/collapse.ts`), estilo MindMeister: `data.collapsed`
+no nó esconde o que só se alcança por ali; o botão +/− fica à direita da
+etapa e já reorganiza o funil (Ctrl+Z desfaz). `branchCount`/`hiddenCount`
+são injetados só na renderização pelo Canvas, nunca salvos.
 
 Scaffold de app desktop via Tauri 2 em `src-tauri/` — **nunca compilou**.
 Ficou bloqueado no meio do build por falta de espaço em disco na máquina

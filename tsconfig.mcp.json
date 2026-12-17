@@ -18,5 +18,5 @@
 
     "skipLibCheck": true
   },
-  "include": ["mcp"]
+  "include": ["mcp", "shared"]
 }

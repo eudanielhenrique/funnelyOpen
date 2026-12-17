@@ -9,6 +9,8 @@ function resetStore() {
       boards: [{ ...fresh, nodes: [], edges: [] }],
       currentBoardId: fresh.id,
       selectedNodeId: null,
+      selectedNodeIds: [],
+      selectedEdgeId: null,
     };
   });
 }
@@ -88,5 +90,43 @@ describe("funnelStore", () => {
     expect(copy.data).toEqual(original.data);
     expect(copy.position).toEqual({ x: 82, y: 92 });
     expect(useFunnelStore.getState().selectedNodeId).toBe(copy.id);
+  });
+
+  it("seleciona várias etapas pelas mudanças do React Flow e alinha", () => {
+    const st = () => useFunnelStore.getState();
+    st().addNode("source", "google-ads", { x: 0, y: 0 });
+    st().addNode("source", "facebook-ad", { x: 50, y: 200 });
+    const [a, b] = st().currentBoard().nodes;
+    st().onNodesChange([
+      { type: "select", id: a!.id, selected: true },
+      { type: "select", id: b!.id, selected: true },
+    ]);
+    expect(st().selectedNodeIds).toEqual([b!.id, a!.id]);
+    expect(st().selectedNodeId).toBeNull();
+    // seleção não é gravada no nó
+    expect(st().currentBoard().nodes.some((n) => n.selected)).toBe(false);
+
+    st().arrangeSelected("left");
+    expect(st().currentBoard().nodes.map((n) => n.position.x)).toEqual([0, 0]);
+
+    st().onNodesChange([{ type: "remove", id: a!.id }]);
+    expect(st().selectedNodeIds).toEqual([b!.id]);
+    expect(st().selectedNodeId).toBe(b!.id);
+  });
+
+  it("recolher um ramo tira da seleção as etapas que somem", () => {
+    const st = () => useFunnelStore.getState();
+    st().addNode("source", "google-ads", { x: 0, y: 0 });
+    st().addNode("source", "facebook-ad", { x: 300, y: 0 });
+    const [a, b] = st().currentBoard().nodes;
+    st().onConnect({ source: a!.id, target: b!.id, sourceHandle: null, targetHandle: null });
+    st().selectNode(b!.id);
+
+    st().toggleCollapse(a!.id);
+    expect(st().currentBoard().nodes[0]!.data.collapsed).toBe(true);
+    expect(st().selectedNodeIds).toEqual([]);
+
+    st().toggleCollapse(a!.id);
+    expect(st().currentBoard().nodes[0]!.data.collapsed).toBe(false);
   });
 });

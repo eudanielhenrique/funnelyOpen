@@ -11,7 +11,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { homeDir, join } from "@tauri-apps/api/path";
 import * as fs from "@tauri-apps/plugin-fs";
-import type { FunnelBoard, FunnelFile } from "../types/funnel";
+import { FUNNEL_FILE_VERSION, type FunnelBoard, type FunnelFile } from "../types/funnel";
 import { clearFolderHandle, loadFolderHandle, saveFolderHandle } from "./handleDb";
 
 export type FolderHandle = FileSystemDirectoryHandle | string;
@@ -94,7 +94,7 @@ export async function readBoardsFromFolder(handle: FolderHandle): Promise<Funnel
 }
 
 export async function writeBoardToFolder(handle: FolderHandle, board: FunnelBoard): Promise<void> {
-  const file: FunnelFile = { format: "funnely-board", version: 1, board };
+  const file: FunnelFile = { format: "funnely-board", version: FUNNEL_FILE_VERSION, board };
   const json = JSON.stringify(file, null, 2);
 
   if (typeof handle === "string") {

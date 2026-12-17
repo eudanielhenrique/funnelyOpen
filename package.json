@@ -42,6 +42,8 @@
     "@modelcontextprotocol/sdk": "1.30.0",
     "@tauri-apps/api": "2.11.1",
     "@tauri-apps/plugin-fs": "2.5.2",
+    "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^3.12.1",
     "@xyflow/react": "12.11.6",
     "html-to-image": "1.11.13",
     "lucide-react": "1.45.0",

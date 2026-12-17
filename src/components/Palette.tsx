@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import { FileText, MousePointer2, Search, Target } from "lucide-react";
+import { FileText, MousePointer2, Search, Share2, Sparkles, Target } from "lucide-react";
 import {
   getCatalog,
   groupByGroup,
   type CatalogItem,
   type NodeCategory,
 } from "./nodes/catalog";
-import { ActionDiamond, PageThumb, SourceBadge } from "./nodes/ItemVisual";
+import { ActionDiamond, AiTile, PageThumb, SocialBadge, SourceBadge } from "./nodes/ItemVisual";
 
 export const DRAG_MIME = "application/funnely-item";
 
@@ -19,6 +19,8 @@ const TABS: { category: NodeCategory; label: string; icon: typeof Search }[] = [
   { category: "source", label: "Sources", icon: MousePointer2 },
   { category: "page", label: "Pages", icon: FileText },
   { category: "action", label: "Actions", icon: Target },
+  { category: "ai", label: "IA", icon: Sparkles },
+  { category: "social", label: "Social", icon: Share2 },
 ];
 
 interface PaletteProps {
@@ -43,7 +45,11 @@ function ItemTile({ item, onAdd }: { item: CatalogItem; onAdd: () => void }) {
       {item.category === "source" && <SourceBadge item={item} size={32} />}
       {item.category === "page" && <PageThumb item={item} scale={0.4} />}
       {item.category === "action" && <ActionDiamond item={item} size={32} />}
-      <span className="palette-tile__label">{item.label}</span>
+      {item.category === "ai" && <AiTile item={item} size={32} />}
+      {item.category === "social" && <SocialBadge item={item} size={32} />}
+      <span className="palette-tile__label">
+        {item.category === "social" ? item.tileLabel : item.label}
+      </span>
     </button>
   );
 }
@@ -55,7 +61,10 @@ export function Palette({ onAdd }: PaletteProps) {
   const groups = useMemo(() => {
     const items = getCatalog(tab);
     const q = query.trim().toLowerCase();
-    const filtered = q ? items.filter((i) => i.label.toLowerCase().includes(q)) : items;
+    // Busca também pelo grupo: "instagram" acha todos os formatos da rede.
+    const filtered = q
+      ? items.filter((i) => `${i.label} ${i.group}`.toLowerCase().includes(q))
+      : items;
     return groupByGroup(filtered);
   }, [tab, query]);
 

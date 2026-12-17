@@ -21,16 +21,54 @@ com o cliente. Uso pessoal: sem login, sem backend, sem multi-tenant.
 
 ### O que NÃO tem, de propósito
 
-- **Sem backend HTTP, sem DB, sem auth.** O board vive no `localStorage` do
-  navegador por padrão, se exporta/importa como `.json`, e opcionalmente
-  sincroniza com uma pasta em disco (pro MCP) — tudo sem servidor de rede.
-- **Sem Docker.** Não existe processo de servidor pra containerizar — é uma
-  SPA estática. Deploy é `npm run build` + subir a pasta `dist/` em
-  qualquer host estático (Vercel/Netlify/Cloudflare Pages), ou nem isso:
-  dá pra rodar só localmente. O server MCP roda à parte (`npm run mcp`),
-  não faz parte do deploy do site.
+- **Sem banco de dados nem contas.** O board vive no `localStorage` do
+  navegador, se exporta/importa como `.json`, e opcionalmente sincroniza com
+  uma pasta em disco (pro MCP local). No site publicado existe uma API
+  pequena (ver "Funis no servidor" abaixo) que guarda cada funil como um
+  arquivo no Vercel Blob, atrás de uma senha só. Continua sem multiusuário.
+- **Sem Docker.** A parte de servidor são funções da Vercel em `api/`, sem
+  processo próprio pra containerizar. Fora da Vercel o app roda como SPA
+  estática (`dist/`) e segue funcionando só com o navegador. O server MCP
+  local roda à parte (`npm run mcp`).
 - **Sem forecast/analytics** (as outras duas camadas do Funnelytics). Fora
   de escopo — isso aqui é só a camada de planejamento visual.
+
+### Funis no servidor
+
+Pra um funil existir fora do navegador e uma LLM conseguir ler o fluxo:
+
+- `api/boards` (GET lista, com lápides `{ id, deletedAt }`) e
+  `api/boards/[id]` (GET JSON ou `?format=md`, PUT, DELETE). Cada funil é
+  `funnely/boards/<id>.json` no Vercel Blob privado, no formato do
+  "Exportar JSON". Apagar grava `funnely/deleted/<id>.json`.
+- `api/mcp.ts`: MCP remoto (Streamable HTTP, sem sessão) com as mesmas
+  ferramentas do MCP local, que moram em `shared/boardTools.ts`.
+- `shared/boardMarkdown.ts`: o funil virado árvore indentada em Markdown.
+  Usado pela API, pelos dois MCPs e pelo botão "Copiar p/ LLM".
+- `middleware.ts`: Basic Auth no site inteiro (`BASIC_AUTH_USER`, padrão
+  `admin`, e `BASIC_AUTH_PASSWORD`). Aceita também `Authorization: Bearer
+  <FUNNELY_API_KEY>`, a chave das LLMs. Sem `BASIC_AUTH_PASSWORD` o site
+  fica aberto como antes. Sem senha nem chave, a API responde 503 e o app
+  mostra "Só neste navegador".
+- `src/hooks/useCloudSync.ts`: o app consulta o servidor ao abrir, ao voltar
+  pra aba (no máximo a cada 30s) e no clique do status; sobe o que mudou 5s
+  depois da última edição. Não fica consultando em intervalo fixo porque
+  cada `list`/`put` é operação paga no Blob.
+- Regra de exclusão: funil só sai do navegador quando há lápide mais nova
+  que a última edição local. Funil que só não aparece na lista é mandado de
+  volta pro servidor. Regras puras e testadas em `src/lib/cloudSync.ts`.
+- Pastas da tela inicial (projetos, com subpastas): cada funil guarda o
+  `folderId`; a lista de pastas é um arquivo só, `funnely/folders.json`, em
+  `api/folders` (GET; PUT junta com o salvo e devolve o resultado). Pasta
+  apagada fica na lista com `deletedAt` (lápide) e, por id, vence a versão
+  com `updatedAt` mais novo. Funil cuja pasta sumiu aparece na raiz, nunca
+  escondido. Regras em `shared/boardFolders.ts`. O `list_boards` do MCP
+  remoto e o `GET /api/boards` trazem a pasta de cada funil
+  ("Cliente / Campanha"). Excluir uma pasta apaga os funis de dentro (cada
+  um com sua lápide de funil).
+- Os arquivos de `shared/` e `api/_lib/auth.ts` não têm import relativo: o
+  Vite, o Node puro do MCP local e as funções da Vercel pedem extensões de
+  import diferentes. O que eles precisam chega por parâmetro.
 
 Se algum dia isso virar produto multi-usuário, essas peças entram: auth,
 Postgres pros boards, RLS por usuário, Docker pro deploy. Não antes disso.
@@ -39,7 +77,9 @@ Postgres pros boards, RLS por usuário, Docker pro deploy. Não antes disso.
 
 `mcp/server.ts` expõe pro agente: `list_catalog_items`, `list_boards`,
 `get_board`, `create_board`, `rename_board`, `delete_board`, `add_node`,
-`connect_nodes`. Ele lê/escreve boards como `.json` em `~/.funnely/boards/`
+`connect_nodes`, `add_area`, `add_note`. Áreas e notas são nós com
+`type: "area"`/`"note"` no mesmo `board.nodes` das etapas; `connect_nodes`
+recusa ligar neles. Arquivo na versão 2; a 1 (só etapas) continua sendo lida. Ele lê/escreve boards como `.json` em `~/.funnely/boards/`
 — o MESMO formato de arquivo que `Toolbar.tsx` exporta/importa.
 
 O app web sincroniza com essa pasta via **File System Access API**
@@ -76,18 +116,19 @@ src/
   components/
     HomeScreen.tsx        galeria de todos os funis — tela de entrada
     Toolbar.tsx           nome do board, undo/redo, export, tema, voltar pra Home
-    Palette.tsx           3 abas (Sources/Pages/Actions), busca, grid por grupo
+    Palette.tsx           5 abas (Sources/Pages/Actions/IA/Social), busca, grid por grupo
     Canvas.tsx            wrapper do React Flow (drop, connect, viewport, organizar)
     NodeInspector.tsx      painel de edição da etapa OU da conexão selecionada
     nodes/
-      catalog.ts          catálogo completo: 72 sources + 15 pages + 22 actions
+      catalog.ts          catálogo completo: 73 sources + 15 pages + 22 actions + 44 itens de IA
       brandIcons.tsx       4 logos vendorizadas (sem lib de ícone dinâmica)
-      ItemVisual.tsx       SourceBadge / PageThumb / ActionDiamond (visual por categoria)
-      StepNode.tsx        nó do canvas — despacha pra um dos 3 visuais acima
+      ItemVisual.tsx       SourceBadge / PageThumb / ActionDiamond / AiTile (visual por categoria)
+      StepNode.tsx        nó do canvas — despacha pra um dos 4 visuais acima
   lib/
     export.ts             download de PNG/JSON, leitura de JSON importado
     id.ts                 geração de id (crypto.randomUUID nativo)
-    autoLayout.ts          layout automático em camadas (botão "Organizar")
+    autoLayout.ts          organizador em árvore (botão "Organizar")
+    collapse.ts            ramos recolhidos: quais etapas ficam escondidas
     folderSync.ts          browser (File System Access API) + desktop (Tauri fs) num só módulo
     handleDb.ts            persiste o handle da pasta escolhida no IndexedDB (só browser)
   hooks/
@@ -96,7 +137,7 @@ src/
     useUndoRedo.ts          expõe o histórico do zundo (ver funnelStore.ts)
     useKeyboardShortcuts.ts Delete/Backspace, Cmd/Ctrl+D, Cmd/Ctrl+Z
 mcp/
-  server.ts                server MCP (tools: list/create/get board, add_node, connect_nodes)
+  server.ts                server MCP (tools: list/create/get board, add_node, connect_nodes, add_area, add_note)
   store.ts                 leitura/escrita dos arquivos ~/.funnely/boards/*.json
   catalogIds.ts             cópia derivada (id/label/group) do catálogo, pro Node puro
 src-tauri/

@@ -1,5 +1,5 @@
 import { toPng } from "html-to-image";
-import type { FunnelFile } from "../types/funnel";
+import { FUNNEL_FILE_VERSION, type FunnelFile } from "../types/funnel";
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -49,6 +49,11 @@ export function readJsonFile(file: File): Promise<FunnelFile> {
         const parsed = JSON.parse(String(reader.result));
         if (parsed?.format !== "funnely-board" || !parsed.board) {
           reject(new Error("Arquivo não é um board válido do Funnely."));
+          return;
+        }
+        // Versão 1 (só etapas) e 2 (com áreas e notas) abrem do mesmo jeito.
+        if (typeof parsed.version === "number" && parsed.version > FUNNEL_FILE_VERSION) {
+          reject(new Error("Esse arquivo é de uma versão mais nova do Funnely."));
           return;
         }
         resolve(parsed as FunnelFile);

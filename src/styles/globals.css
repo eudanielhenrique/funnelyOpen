@@ -132,6 +132,97 @@ button {
   }
 }
 
+/* Modo foco: painéis recolhidos (useFocusMode). O canvas ocupa o espaço. */
+.app.app--no-palette > .palette,
+.app.app--no-inspector > .inspector {
+  display: none;
+}
+
+@media (min-width: 861px) {
+  /* :not(presenting) pra tela cheia ganhar mesmo com painéis já recolhidos. */
+  .app.app--no-palette:not(.app--presenting) {
+    grid-template-columns: 0 1fr 280px;
+  }
+  .app.app--no-inspector:not(.app--presenting) {
+    grid-template-columns: 292px 1fr 0;
+  }
+  .app.app--no-palette.app--no-inspector:not(.app--presenting) {
+    grid-template-columns: 0 1fr 0;
+  }
+}
+
+/* Tela cheia: só o canvas, sem barra nem painéis. */
+.app.app--presenting {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  grid-template-areas: "canvas";
+}
+
+.app.app--presenting > .toolbar,
+.app.app--presenting > .palette,
+.app.app--presenting > .inspector {
+  display: none;
+}
+
+/* Aviso enquanto um print colado ou arrastado sobe pro servidor. */
+.canvas__upload {
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+}
+
+/* Guias de alinhamento ao arrastar (ver lib/helperLines.ts). */
+.canvas__guides {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+.canvas__guides line {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.canvas__fullscreen-hint {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  pointer-events: none;
+  animation: fullscreen-hint 2.5s ease forwards;
+}
+
+@keyframes fullscreen-hint {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.toolbar__group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.toolbar__btn.active {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
 /* ---------- Toolbar ---------- */
 
 .toolbar {
@@ -355,6 +446,176 @@ button {
   opacity: 0.35;
 }
 
+/* Pastas (projetos) na tela inicial */
+
+.home__card--folder {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+
+.home__folder-icon {
+  color: var(--accent);
+  margin-bottom: auto;
+}
+
+/* Item arrastado por cima: a pasta acende. */
+.home__card--drop,
+.home__card--drop:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Com o menu aberto, os botões ficam à vista e o cartão fica por cima dos vizinhos. */
+.home__card--menu {
+  z-index: 5;
+}
+
+.home__card--menu .home__card-actions {
+  opacity: 1;
+}
+
+.home__card-input {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 3px 6px;
+  margin: -4px -7px;
+  outline: none;
+  min-width: 0;
+}
+
+.home__move-menu {
+  position: absolute;
+  top: 44px;
+  right: 12px;
+  z-index: 10;
+  min-width: 200px;
+  max-width: 280px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  cursor: default;
+}
+
+.home__move-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+  padding: 4px 10px 6px;
+}
+
+.home__move-menu button {
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home__move-menu button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.home__move-menu button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.home__move-menu button svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.home__move-empty {
+  font-size: 12px;
+  color: var(--text-faint);
+  padding: 6px 10px;
+}
+
+.home__crumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 1100px;
+  margin: 0 auto 20px;
+}
+
+.home__crumb-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.home__crumb-sep {
+  color: var(--text-faint);
+}
+
+.home__crumb {
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.home__crumb--current,
+.home__crumb--current:hover {
+  background: transparent;
+}
+
+.home__crumb:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.home__crumb--current {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.home__crumb--drop {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.home__empty {
+  max-width: 1100px;
+  margin: 24px auto 0;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+
 /* ---------- Palette ---------- */
 
 .palette {
@@ -393,16 +654,18 @@ button {
 
 .palette__tab {
   flex: 1;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 3px;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-faint);
-  font-size: 12px;
-  padding: 10px 4px;
+  font-size: 11px;
+  padding: 8px 2px 7px;
 }
 
 .palette__tab.active {
@@ -508,6 +771,39 @@ button {
   position: relative;
 }
 
+/* Recolher/expandir ramo: bolinha logo depois da alça de saída. */
+.branch-toggle {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  transform: translate(10px, -50%);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.branch-toggle:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.branch-toggle--collapsed {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 .step-node__label {
   font-weight: 600;
   font-size: 13px;
@@ -577,6 +873,7 @@ button {
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
+  color: var(--text);
 }
 
 .source-badge__ring {
@@ -620,6 +917,68 @@ button {
   text-align: center;
   max-width: 168px;
   overflow-wrap: anywhere;
+}
+
+/* Etapa com imagem: print no navegador, site ao vivo ou imagem no topo do cartão. */
+.step-node--page-media .step-node__caption {
+  max-width: 320px;
+  font-size: 13px;
+}
+
+.page-window {
+  background: #f8fafc;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.page-window__bar {
+  height: 18px;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.page-window__address {
+  margin-left: 6px;
+  font-size: 10px;
+  color: #64748b;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.page-window__img {
+  display: block;
+  width: 100%;
+}
+
+.page-window__live {
+  position: relative;
+  overflow: hidden;
+}
+
+.page-window__live iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  background: #fff;
+}
+
+.step-node--with-media {
+  width: 240px;
+}
+
+.step-node__media {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .page-thumb {
@@ -700,6 +1059,27 @@ button {
   border-radius: var(--radius-sm);
 }
 
+/* Item da aba IA: quadrado arredondado (fundo e borda tingidos pela marca em AiTile). */
+.social-badge__format {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--bg);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.ai-tile {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 28%;
+  border: 1px solid transparent;
+  color: var(--text);
+}
+
 .action-diamond {
   width: 34px;
   height: 34px;
@@ -759,6 +1139,37 @@ button {
   resize: vertical;
 }
 
+.inspector__align {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.inspector__distribute {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.inspector__align-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.inspector__align-btn:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
 .inspector__delete {
   width: 100%;
   margin-top: 4px;
@@ -773,4 +1184,381 @@ button {
 .inspector__delete:hover {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   border-color: var(--danger);
+}
+
+/* ---------- Ferramentas do canvas (Organizar, Área, Nota) ---------- */
+
+.canvas__tools {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---------- Área (frame) ---------- */
+
+/* O miolo da área deixa o clique passar pro canvas: arrastar o fundo e
+   Shift+arrastar pra selecionar etapas continuam funcionando lá dentro.
+   O React Flow põe pointer-events inline no nó, daí o !important. */
+.react-flow__node-area {
+  pointer-events: none !important;
+}
+
+.area-node {
+  width: 100%;
+  height: 100%;
+  border: 1.5px dashed color-mix(in srgb, var(--area-color) 65%, transparent);
+  background: color-mix(in srgb, var(--area-color) 8%, transparent);
+  border-radius: 18px;
+}
+
+.area-node.selected {
+  border-style: solid;
+  border-color: var(--area-color);
+}
+
+.area-node__title {
+  pointer-events: all;
+  display: inline-block;
+  max-width: calc(100% - 24px);
+  margin: 12px 0 0 14px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--area-color) 18%, var(--bg-elevated));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: grab;
+}
+
+.area-node__handle,
+.area-node__line {
+  pointer-events: all;
+}
+
+.area-node__handle {
+  width: 10px !important;
+  height: 10px !important;
+  border-radius: 3px !important;
+}
+
+/* ---------- Nota ---------- */
+
+.note-node {
+  max-width: 320px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-node:hover {
+  border-color: var(--border);
+}
+
+.note-node.selected {
+  border-color: var(--accent);
+}
+
+.note-node--empty {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+.note-node--image {
+  width: 100%;
+  min-width: 200px;
+  max-width: none;
+}
+
+/* Nota de imagem sem largura gravada (print colado ou criado por agente): sem
+   isso, a imagem abre no tamanho original (800 px ou mais) e cobre os vizinhos.
+   O React Flow só põe width inline no nó quando a largura foi gravada. */
+.react-flow__node-note:not([style*="width"]) .note-node--image {
+  width: 360px;
+}
+
+.note-node--image img {
+  display: block;
+  width: 100%;
+  min-width: 320px;
+  border-radius: var(--radius-sm);
+}
+
+.note-node__caption {
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+/* ---------- Inspector: cores da área ---------- */
+
+.inspector__colors {
+  display: flex;
+  gap: 8px;
+}
+
+.inspector__color {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  outline: 1px solid var(--border);
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+.inspector__color.active {
+  border-color: var(--bg-elevated);
+  outline: 2px solid var(--swatch);
+}
+
+/* ---------- Controles do React Flow (zoom, enquadrar) ---------- */
+
+/* Sem isso os botões usam o padrão claro do React Flow e viram um bloco
+   branco no tema escuro. As variáveis --xy-* são o ponto de ajuste oficial. */
+.react-flow {
+  --xy-controls-button-background-color: var(--bg-elevated);
+  --xy-controls-button-background-color-hover: var(--surface-hover);
+  --xy-controls-button-color: var(--text-muted);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: var(--shadow-card);
+}
+
+.react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: none;
+}
+
+/* Status do servidor de funis (useCloudSync) */
+.cloud-status:disabled { opacity: 0.7; cursor: progress; }
+.cloud-status--synced { color: var(--success, #2f9e6b); }
+.cloud-status--error { color: var(--danger, #d9534f); border-color: currentColor; }
+
+/* ---------- Papel da etapa (Agente, Ferramenta, Banco, Humano) ---------- */
+
+.role-tag {
+  --role-color: #8b5cf6;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 0 12px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--role-color) 18%, transparent);
+  color: color-mix(in srgb, var(--role-color) 75%, var(--text));
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+.role-tag--agent { --role-color: #8b5cf6; }
+.role-tag--tool { --role-color: #3b82f6; }
+.role-tag--database { --role-color: #14b8a6; }
+.role-tag--human { --role-color: #f97316; }
+
+/* Com etiqueta em cima, a linha do ícone encosta um pouco mais nela. */
+.role-tag + .step-node__head {
+  padding-top: 6px;
+}
+
+/* Humano: ponto de aprovação, borda laranja tracejada pra saltar aos olhos. */
+.step-node--source.step-node--role-human {
+  border: 1.5px dashed #f97316;
+}
+
+/* Banco: faixa lateral na cor do papel, lembra um "arquivo". */
+.step-node--source.step-node--role-database {
+  box-shadow:
+    inset 3px 0 0 #14b8a6,
+    var(--shadow-card);
+}
+
+/* ---------- Legenda do canvas ---------- */
+
+/* Fica embaixo à esquerda, ao lado dos botões de zoom, longe das etapas. */
+.legend-dock {
+  margin-left: 56px !important;
+}
+
+.legend {
+  width: 300px;
+  padding: 8px 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+}
+
+.legend__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.legend__close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.legend__close:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.legend__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* Coluna da etiqueta do tamanho da maior (FERRAMENTA), igual em todas as linhas. */
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: 5px 8px;
+}
+
+.legend__list li {
+  display: contents;
+}
+
+.legend__list .role-tag {
+  margin: 0;
+  justify-self: start;
+}
+
+.legend__hint {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.legend__area {
+  justify-self: start;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ---------- Área: número e título maior ---------- */
+
+.area-node__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.area-node__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.area-node__number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--area-color);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* ---------- Inspector: linha com campo + botão, select ---------- */
+
+.inspector__row {
+  display: flex;
+  gap: 8px;
+}
+
+.inspector__row input {
+  width: 110px;
+  flex: none;
+}
+
+.inspector__full {
+  width: 100%;
+}
+
+.inspector__row .inspector__grow {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.inspector__gap {
+  margin-top: 8px;
+}
+
+.inspector__hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+
+.inspector__field .inspector__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.inspector__check input {
+  width: auto;
+}
+
+.inspector__field select {
+  width: 100%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  color: var(--text);
+  font-family: inherit;
+  outline: none;
+}
+
+.inspector__field select:focus {
+  border-color: var(--accent);
 }

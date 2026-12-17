@@ -1,84 +1,145 @@
 import type { Edge } from "@xyflow/react";
 import type { StepNode } from "../types/funnel";
+import { childrenMap, hiddenNodeIds } from "./collapse";
 
-const COL_GAP = 100;
-const ROW_GAP = 40;
+const COL_GAP = 120;
+const ROW_GAP = 24;
+/** Folga extra entre dois funis independentes (árvores sem ligação). */
+const TREE_GAP = 56;
 const DEFAULT_W = 220;
 const DEFAULT_H = 100;
 
 /**
- * Layout em camadas (Sugiyama simplificado): camada = maior caminho a partir
- * de uma raiz, ordem dentro da camada por baricentro dos pais — suficiente
- * pros grafos pequenos de um funil, sem precisar de dagre/elk.
+ * Organizador em árvore, da esquerda pra direita: cada etapa fica centrada na
+ * altura dos próprios filhos, e os filhos de uma etapa ficam juntos (o ramo do
+ * LinkedIn não se mistura com o do Facebook). A ordem entre irmãos segue a
+ * altura em que estavam, então o que você arrumou à mão não embaralha.
+ *
+ * Etapa com dois pais fica no ramo do primeiro que chega nela. Ramos
+ * recolhidos contam como folha; as etapas escondidas andam junto com a etapa
+ * recolhida, pra reaparecerem perto dela ao expandir.
  */
 export function autoLayout(nodes: StepNode[], edges: Edge[]): StepNode[] {
   if (nodes.length === 0) return nodes;
 
-  const parents = new Map<string, string[]>();
+  const hidden = hiddenNodeIds(nodes, edges);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const visible = nodes.filter((n) => !hidden.has(n.id));
+  const allChildren = childrenMap(nodes, edges);
+
+  const dims = (id: string) => {
+    const n = byId.get(id)!;
+    return { w: n.measured?.width ?? DEFAULT_W, h: n.measured?.height ?? DEFAULT_H };
+  };
+  const byCurrentPosition = (a: string, b: string) => {
+    const pa = byId.get(a)!.position;
+    const pb = byId.get(b)!.position;
+    return pa.y - pb.y || pa.x - pb.x;
+  };
+
+  // Filhos visíveis, na ordem em que aparecem hoje de cima pra baixo.
   const children = new Map<string, string[]>();
-  for (const n of nodes) {
-    parents.set(n.id, []);
-    children.set(n.id, []);
-  }
-  for (const e of edges) {
-    if (!parents.has(e.target) || !children.has(e.source)) continue;
-    parents.get(e.target)!.push(e.source);
-    children.get(e.source)!.push(e.target);
+  const hasParent = new Set<string>();
+  for (const n of visible) {
+    const kids = n.data.collapsed
+      ? []
+      : (allChildren.get(n.id) ?? []).filter((id) => !hidden.has(id));
+    kids.sort(byCurrentPosition);
+    children.set(n.id, kids);
+    for (const k of kids) hasParent.add(k);
   }
 
-  const layer = new Map<string, number>();
-  const indegree = new Map(nodes.map((n) => [n.id, parents.get(n.id)!.length]));
-  const queue = nodes.filter((n) => indegree.get(n.id) === 0).map((n) => n.id);
-  for (const id of queue) layer.set(id, 0);
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    for (const childId of children.get(id) ?? []) {
-      layer.set(childId, Math.max(layer.get(childId) ?? 0, layer.get(id)! + 1));
-      const remaining = (indegree.get(childId) ?? 0) - 1;
-      indegree.set(childId, remaining);
-      if (remaining === 0) queue.push(childId);
+  // Árvore geradora: cada etapa pertence a um pai só.
+  const treeChildren = new Map<string, string[]>();
+  const depth = new Map<string, number>();
+  const claimed = new Set<string>();
+  const roots: string[] = [];
+  const claim = (id: string, d: number) => {
+    depth.set(id, d);
+    const kids: string[] = [];
+    for (const k of children.get(id) ?? []) {
+      if (claimed.has(k)) continue;
+      claimed.add(k);
+      kids.push(k);
     }
+    treeChildren.set(id, kids);
+    for (const k of kids) claim(k, d + 1);
+  };
+  const startTree = (id: string) => {
+    claimed.add(id);
+    roots.push(id);
+    claim(id, 0);
+  };
+  for (const id of visible.map((n) => n.id).filter((id) => !hasParent.has(id)).sort(byCurrentPosition)) {
+    startTree(id);
   }
-  // Ciclo ou nó isolado que nenhuma raiz alcançou — não deveria existir num
-  // funil, mas cai na camada 0 em vez de travar o layout.
-  for (const n of nodes) if (!layer.has(n.id)) layer.set(n.id, 0);
-
-  const byLayer = new Map<number, StepNode[]>();
-  for (const n of nodes) {
-    const l = layer.get(n.id)!;
-    if (!byLayer.has(l)) byLayer.set(l, []);
-    byLayer.get(l)!.push(n);
+  // Ciclo sem raiz: começa pela etapa mais alta que sobrou.
+  for (const id of visible.map((n) => n.id).sort(byCurrentPosition)) {
+    if (!claimed.has(id)) startTree(id);
   }
 
-  const dims = (n: StepNode) => ({
-    w: n.measured?.width ?? DEFAULT_W,
-    h: n.measured?.height ?? DEFAULT_H,
+  // Uma coluna por profundidade, larga o bastante pra etapa mais larga dela.
+  const colWidth: number[] = [];
+  for (const [id, d] of depth) colWidth[d] = Math.max(colWidth[d] ?? 0, dims(id).w);
+  const colX: number[] = [];
+  let x = 0;
+  for (let d = 0; d < colWidth.length; d++) {
+    colX[d] = x;
+    x += (colWidth[d] ?? DEFAULT_W) + COL_GAP;
+  }
+
+  const y = new Map<string, number>();
+  const colBottom: number[] = [];
+  let cursor = 0;
+
+  const subtree = (id: string): string[] => [id, ...(treeChildren.get(id) ?? []).flatMap(subtree)];
+  const center = (id: string) => y.get(id)! + dims(id).h / 2;
+
+  const place = (id: string) => {
+    const d = depth.get(id)!;
+    const { h } = dims(id);
+    const kids = treeChildren.get(id) ?? [];
+    if (kids.length === 0) {
+      const top = Math.max(cursor, (colBottom[d] ?? -Infinity) + ROW_GAP);
+      y.set(id, top);
+    } else {
+      for (const k of kids) place(k);
+      y.set(id, (center(kids[0]!) + center(kids[kids.length - 1]!)) / 2 - h / 2);
+      // Pai mais alto que o próprio ramo pode encostar no vizinho de cima:
+      // desce o ramo inteiro o quanto faltar.
+      const overlap = (colBottom[d] ?? -Infinity) + ROW_GAP - y.get(id)!;
+      if (overlap > 0) for (const s of subtree(id)) y.set(s, y.get(s)! + overlap);
+    }
+    for (const s of kids.length === 0 ? [id] : subtree(id)) {
+      const sd = depth.get(s)!;
+      const bottom = y.get(s)! + dims(s).h;
+      colBottom[sd] = Math.max(colBottom[sd] ?? -Infinity, bottom);
+      cursor = Math.max(cursor, bottom + ROW_GAP);
+    }
+  };
+
+  roots.forEach((id, i) => {
+    if (i > 0) cursor += TREE_GAP;
+    place(id);
   });
 
   const positioned = new Map<string, { x: number; y: number }>();
-  let x = 0;
-  for (const l of [...byLayer.keys()].sort((a, b) => a - b)) {
-    const layerNodes = byLayer.get(l)!;
-    if (l > 0) {
-      // Baricentro: aproxima nós do centro vertical dos seus pais já
-      // posicionados — reduz cruzamento de linha numa passada só.
-      layerNodes.sort((a, b) => {
-        const avgParentY = (id: string) => {
-          const ys = (parents.get(id) ?? []).map((p) => positioned.get(p)?.y ?? 0);
-          return ys.length ? ys.reduce((sum, y) => sum + y, 0) / ys.length : 0;
-        };
-        return avgParentY(a.id) - avgParentY(b.id);
-      });
+  for (const [id, d] of depth) positioned.set(id, { x: colX[d]!, y: y.get(id)! });
+
+  // Escondidas acompanham a etapa recolhida que as esconde.
+  for (const n of visible) {
+    if (!n.data.collapsed) continue;
+    const to = positioned.get(n.id)!;
+    const dx = to.x - n.position.x;
+    const dy = to.y - n.position.y;
+    const pending = [...(allChildren.get(n.id) ?? [])];
+    while (pending.length > 0) {
+      const id = pending.pop()!;
+      if (!hidden.has(id) || positioned.has(id)) continue;
+      const p = byId.get(id)!.position;
+      positioned.set(id, { x: p.x + dx, y: p.y + dy });
+      pending.push(...(allChildren.get(id) ?? []));
     }
-    let y = 0;
-    let colWidth = 0;
-    for (const n of layerNodes) {
-      const { w, h } = dims(n);
-      positioned.set(n.id, { x, y });
-      y += h + ROW_GAP;
-      colWidth = Math.max(colWidth, w);
-    }
-    x += colWidth + COL_GAP;
   }
 
   return nodes.map((n) => ({ ...n, position: positioned.get(n.id) ?? n.position }));
