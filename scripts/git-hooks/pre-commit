@@ -2,3 +2,4 @@
 set -e
 npm run -s typecheck
 npm run -s lint
+npm run -s check:hygiene
